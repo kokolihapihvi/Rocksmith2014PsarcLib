@@ -134,8 +134,11 @@ namespace Rocksmith2014PsarcLib.Crypto
 
             _decryptedStream = new MemoryStream((int)length);
 
-            // Decrypt using aes counter mode
-            AesCtrTransform(SngKeyPC, decryptIV, input, _decryptedStream);
+            // Plain CDLC (including RSXR) can be compressed without being encrypted.
+            if (sngFlags.HasFlag(SngAsset.AssetFlags.Encrypted))
+                AesCtrTransform(SngKeyPC, decryptIV, input, _decryptedStream);
+            else
+                input.CopyTo(_decryptedStream);
 
             Reader = new BinaryReader(_decryptedStream);
             _decryptedStream.Seek(0, SeekOrigin.Begin);

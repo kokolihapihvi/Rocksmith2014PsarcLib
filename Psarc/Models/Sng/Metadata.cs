@@ -21,7 +21,9 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
         public float Unk12_FirstNoteTime;
         public int MaxDifficulty;
 
-        public IBinarySerializable Read(BinaryReader reader)
+        public IBinarySerializable Read(BinaryReader reader) => Read(reader, null);
+
+        internal Metadata Read(BinaryReader reader, int? expectedStringCount)
         {
             MaxScore = reader.ReadDouble();
             MaxNotesAndChords = reader.ReadDouble();
@@ -35,6 +37,8 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
             SongLength = reader.ReadSingle();
 
             StringCount = reader.ReadInt32();
+            if (expectedStringCount.HasValue && StringCount != expectedStringCount.Value)
+                throw new InvalidDataException("RSXR tuning does not match the chart's string count.");
             Tuning = reader.ReadShortArray(StringCount);
 
             Unk11_FirstNoteTime = reader.ReadSingle();
