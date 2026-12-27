@@ -170,6 +170,20 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Json
                 public bool ShouldSerializeString4() => offsets[4].HasValue;
                 public bool ShouldSerializeString5() => offsets[5].HasValue;
 
+                // Native tunings contain exactly the playable strings. Stock bass manifests
+                // can include two padding slots, so callers can request just the first four.
+                public int[] GetOffsets(int? stringCount = null)
+                {
+                    int count = stringCount ?? (Array.FindLastIndex(offsets, value => value.HasValue) + 1);
+                    if (count < 0 || count > offsets.Length)
+                        throw new ArgumentOutOfRangeException(nameof(stringCount));
+
+                    var result = new int[count];
+                    for (var i = 0; i < count; i++)
+                        result[i] = offsets[i] ?? 0;
+                    return result;
+                }
+
                 internal bool Matches(short[] tuning)
                 {
                     for (var i = 0; i < offsets.Length; i++)
