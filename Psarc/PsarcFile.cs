@@ -155,10 +155,11 @@ namespace Rocksmith2014PsarcLib.Psarc
         /// <returns></returns>
         public T InflateEntry<T>(PsarcTOCEntry entry) where T : PsarcAsset, new()
         {
-            if (entry == null) return null;
+            return entry == null ? null : ReadAsset(entry, new T());
+        }
 
-            var asset = new T();
-
+        private T ReadAsset<T>(PsarcTOCEntry entry, T asset) where T : PsarcAsset
+        {
             // Rent a buffer for inflating
             var inflatebuffer = ArrayPool<byte>.Shared.Rent((int)entry.Length);
 
@@ -214,6 +215,29 @@ namespace Rocksmith2014PsarcLib.Psarc
         }
 
         #region Convenience Zone
+
+        public SngAsset ExtractArrangementSng(SongArrangement.ArrangementAttributes arrangement)
+        {
+            var path = arrangement.ChartPath ?? throw new InvalidDataException("Missing chart reference.");
+            var entry = TOC.Entries.FirstOrDefault(asset => string.Equals(asset.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (entry == null)
+                throw new InvalidDataException($"Arrangement is missing its chart asset: {path}.");
+
+            var marker = arrangement.ExtendedRange;
+            if (marker is { Version: not 1 } || (marker == null && path.EndsWith(".tpx", StringComparison.Ordinal)))
+                throw new InvalidDataException("Invalid or missing RSXR manifest marker.");
+
+            var tuning = arrangement.Tuning;
+            var requiresHeader = marker != null ||
+                (Header.Identifier == "PSXR" && (tuning?.String6 != null || tuning?.String7 != null));
+            var chart = ReadAsset(entry, new SngAsset { RequireExtendedRangeHeader = requiresHeader });
+            if (chart.ExtendedRange.IsPresent &&
+                (chart.ExtendedRange.IsBass != (arrangement.ArrangementName == "Bass") ||
+                 tuning == null || !tuning.Matches(chart.Metadata.Tuning)))
+                throw new InvalidDataException("RSXR chart does not match the manifest instrument or tuning.");
+
+            return chart;
+        }
 
         public DdsAsset ExtractAlbumArt(SongArrangement.ArrangementAttributes attr)
         {

@@ -10,6 +10,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Pfim" Version="0.11.4" />
     <PackageReference Include="Portable.BouncyCastle" Version="1.9.0" />

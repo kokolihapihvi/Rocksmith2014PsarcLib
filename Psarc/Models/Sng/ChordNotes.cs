@@ -1,22 +1,29 @@
-﻿using System.Runtime.InteropServices;
+﻿using Rocksmith2014PsarcLib.ReaderExtensions;
+using System.IO;
 
 namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
 {
-    public struct ChordNotes
+    public struct ChordNotes : IBinarySerializable
     {
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
         public int[] NoteMask;
-
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
         public BendData[] BendData;
-
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
         public byte[] SlideTo;
-
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
         public byte[] SlideUnpitchTo;
-
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
         public short[] Vibrato;
+
+        internal static int RecordSize(SngReaderContext context) => 396 * context.ChordWidth;
+
+        public IBinarySerializable Read(BinaryReader reader) => Read(reader, SngReaderContext.Stock);
+
+        public IBinarySerializable Read(BinaryReader reader, SngReaderContext context)
+        {
+            var width = context.ChordWidth;
+            NoteMask = reader.ReadIntArray(width);
+            BendData = reader.ReadStructArray<BendData>(width, context);
+            SlideTo = reader.ReadBytes(width);
+            SlideUnpitchTo = reader.ReadBytes(width);
+            Vibrato = reader.ReadShortArray(width);
+            return this;
+        }
     }
 }

@@ -146,18 +146,68 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Json
 
             public class ArrangementTuning
             {
+                // Keep the existing six integer properties for stock consumers. A missing
+                // position in a native manifest is different from an offset of zero.
+                private readonly int?[] offsets = new int?[8];
+
                 [JsonProperty("string0")]
-                public int String0 { get; set; }
+                public int String0 { get => offsets[0] ?? 0; set => offsets[0] = value; }
                 [JsonProperty("string1")]
-                public int String1 { get; set; }
+                public int String1 { get => offsets[1] ?? 0; set => offsets[1] = value; }
                 [JsonProperty("string2")]
-                public int String2 { get; set; }
+                public int String2 { get => offsets[2] ?? 0; set => offsets[2] = value; }
                 [JsonProperty("string3")]
-                public int String3 { get; set; }
+                public int String3 { get => offsets[3] ?? 0; set => offsets[3] = value; }
                 [JsonProperty("string4")]
-                public int String4 { get; set; }
+                public int String4 { get => offsets[4] ?? 0; set => offsets[4] = value; }
                 [JsonProperty("string5")]
-                public int String5 { get; set; }
+                public int String5 { get => offsets[5] ?? 0; set => offsets[5] = value; }
+                [JsonProperty("string6", NullValueHandling = NullValueHandling.Ignore)]
+                public int? String6 { get => offsets[6]; set => offsets[6] = value; }
+                [JsonProperty("string7", NullValueHandling = NullValueHandling.Ignore)]
+                public int? String7 { get => offsets[7]; set => offsets[7] = value; }
+
+                public bool ShouldSerializeString4() => offsets[4].HasValue;
+                public bool ShouldSerializeString5() => offsets[5].HasValue;
+
+                internal bool Matches(short[] tuning)
+                {
+                    for (var i = 0; i < offsets.Length; i++)
+                    {
+                        int? expected = i < tuning.Length ? tuning[i] : null;
+                        if (offsets[i] != expected || expected is < -24 or > 24)
+                            return false;
+                    }
+                    return true;
+                }
+            }
+
+            public class ExtendedRangeMarker
+            {
+                public int Version { get; set; }
+            }
+
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public ExtendedRangeMarker? ExtendedRange { get; set; }
+
+            // Shared packages point SongXml at showlights. The terrain asset contains
+            // a normal wrapped SNXR chart, stored with a different extension.
+            [JsonIgnore]
+            public string? ChartPath
+            {
+                get
+                {
+                    const string terrain = "urn:application:physx-terrain:";
+                    const string xml = "urn:application:xml:";
+                    if (SongAsset?.StartsWith(terrain, StringComparison.OrdinalIgnoreCase) == true)
+                        return SongAsset.Length > terrain.Length
+                            ? $"songs/bin/generic/{SongAsset[terrain.Length..]}.tpx"
+                            : null;
+
+                    return SongXml?.StartsWith(xml, StringComparison.OrdinalIgnoreCase) == true && SongXml.Length > xml.Length
+                        ? $"songs/bin/generic/{SongXml[xml.Length..]}.sng"
+                        : null;
+                }
             }
 
             public string AlbumArt { get; set; }

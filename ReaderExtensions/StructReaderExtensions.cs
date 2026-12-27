@@ -1,5 +1,6 @@
 ﻿using System.Buffers;
 using Rocksmith2014PsarcLib.Psarc.Models;
+using Rocksmith2014PsarcLib.Psarc.Models.Sng;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -15,12 +16,15 @@ namespace Rocksmith2014PsarcLib.ReaderExtensions
         /// <param name="count"></param>
         /// <returns></returns>
         public static T[] ReadStructArray<T>(this BinaryReader reader, int count) where T : struct
+            => reader.ReadStructArray<T>(count, SngReaderContext.Stock);
+
+        public static T[] ReadStructArray<T>(this BinaryReader reader, int count, SngReaderContext context) where T : struct
         {
             var arr = new T[count];
 
             for (var i = 0; i < arr.Length; i++)
             {
-                arr[i] = reader.ReadStruct<T>();
+                arr[i] = reader.ReadStruct<T>(context);
             }
 
             return arr;
@@ -34,9 +38,17 @@ namespace Rocksmith2014PsarcLib.ReaderExtensions
         /// <returns></returns>
         public static T[] ReadStructArray<T>(this BinaryReader reader) where T : struct
         {
-            var count = reader.ReadInt32();
+            return reader.ReadStructArray<T>(SngReaderContext.Stock);
+        }
 
-            return ReadStructArray<T>(reader, count);
+        public static T[] ReadStructArray<T>(this BinaryReader reader, SngReaderContext context, int? recordSize = null) where T : struct
+        {
+            var count = reader.ReadInt32();
+            if (count < 0 || (recordSize is int size &&
+                (size <= 0 || count > (reader.BaseStream.Length - reader.BaseStream.Position) / size)))
+                throw new InvalidDataException($"Invalid {typeof(T).Name} record count.");
+
+            return reader.ReadStructArray<T>(count, context);
         }
 
         /// <summary>
@@ -46,15 +58,13 @@ namespace Rocksmith2014PsarcLib.ReaderExtensions
         /// <param name="reader"></param>
         /// <returns></returns>
         public static T ReadStruct<T>(this BinaryReader reader) where T : struct
-        {
-            T _struct;
+            => reader.ReadStruct<T>(SngReaderContext.Stock);
 
-            //Some structs need more advanced logic, for example dynamic length arrays
+        public static T ReadStruct<T>(this BinaryReader reader, SngReaderContext context) where T : struct
+        {
+            // Some structs need more advanced logic, for example dynamic length arrays.
             if (typeof(IBinarySerializable).IsAssignableFrom(typeof(T)))
-            {
-                _struct = new T();
-                return (T)(_struct as IBinarySerializable).Read(reader);
-            }
+                return (T)((IBinarySerializable)new T()).Read(reader, context);
 
             var size = Marshal.SizeOf(typeof(T));
 
@@ -63,13 +73,13 @@ namespace Rocksmith2014PsarcLib.ReaderExtensions
 
             var handle = GCHandle.Alloc(readBuffer, GCHandleType.Pinned);
 
-            _struct = Marshal.PtrToStructure<T>(handle.AddrOfPinnedObject());
+            var value = Marshal.PtrToStructure<T>(handle.AddrOfPinnedObject());
 
             handle.Free();
             
             ArrayPool<byte>.Shared.Return(readBuffer);
 
-            return _struct;
+            return value;
         }
     }
 }
