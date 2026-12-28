@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 
 namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
 {
@@ -11,7 +11,7 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
 
         public IBinarySerializable Read(BinaryReader reader)
         {
-            // Stock charts start directly with the beat count.
+            // Stock charts start with the beat count
             const uint magic = 0x52584e53; // "SNXR", little-endian
             if (reader.ReadUInt32() != magic)
             {
@@ -23,16 +23,18 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
             var instrument = reader.ReadByte();
             StringCount = reader.ReadByte();
             var reserved = reader.ReadByte();
-            var validWidth = instrument switch
-            {
-                0 => StringCount is >= 6 and <= 8,
-                1 => StringCount is >= 4 and <= 6,
-                _ => false
-            };
-            if (Version != 1 || reserved != 0 || !validWidth)
-                throw new InvalidDataException("Unsupported RSXR chart header.");
+
+            if (Version != 1) throw new InvalidDataException("Unsupported SNXR version.");
+            if (reserved != 0) throw new InvalidDataException("Invalid SNXR reserved byte.");
+            if (instrument > 1) throw new InvalidDataException("Invalid SNXR instrument.");
 
             IsBass = instrument == 1;
+
+            var minStrings = IsBass ? 4 : 6;
+            var maxStrings = IsBass ? 6 : 8;
+            if (StringCount < minStrings || StringCount > maxStrings)
+                throw new InvalidDataException("Invalid SNXR string count.");
+
             return this;
         }
     }

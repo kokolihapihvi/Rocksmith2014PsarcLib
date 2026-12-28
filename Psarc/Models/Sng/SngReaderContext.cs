@@ -1,11 +1,17 @@
-namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
+﻿namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
 {
-    public sealed class SngReaderContext(ExtendedRangeHeader header)
+    public class SngReaderContext
     {
-        public static SngReaderContext Stock { get; } = new(default);
-        public ExtendedRangeHeader Header { get; } = header;
+        public static SngReaderContext Stock { get; } = new SngReaderContext(default);
 
-        // Stock chord records always contain six slots, including on bass.
+        public ExtendedRangeHeader Header { get; }
+
+        // Stock bass charts also have six slots per chord
         public int ChordWidth => Header.IsPresent ? Header.StringCount : 6;
+
+        public SngReaderContext(ExtendedRangeHeader header)
+        {
+            Header = header;
+        }
     }
 }

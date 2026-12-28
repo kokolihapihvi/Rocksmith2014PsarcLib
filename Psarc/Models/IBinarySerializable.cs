@@ -7,6 +7,9 @@ namespace Rocksmith2014PsarcLib.Psarc.Models
     {
         IBinarySerializable Read(BinaryReader reader);
 
-        IBinarySerializable Read(BinaryReader reader, SngReaderContext context) => Read(reader);
+        IBinarySerializable Read(BinaryReader reader, SngReaderContext context)
+        {
+            return Read(reader);
+        }
     }
 }

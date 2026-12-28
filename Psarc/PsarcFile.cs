@@ -155,11 +155,10 @@ namespace Rocksmith2014PsarcLib.Psarc
         /// <returns></returns>
         public T InflateEntry<T>(PsarcTOCEntry entry) where T : PsarcAsset, new()
         {
-            return entry == null ? null : ReadAsset(entry, new T());
-        }
+            if (entry == null) return null;
 
-        private T ReadAsset<T>(PsarcTOCEntry entry, T asset) where T : PsarcAsset
-        {
+            var asset = new T();
+
             // Rent a buffer for inflating
             var inflatebuffer = ArrayPool<byte>.Shared.Rent((int)entry.Length);
 
@@ -216,27 +215,79 @@ namespace Rocksmith2014PsarcLib.Psarc
 
         #region Convenience Zone
 
-        public SngAsset ExtractArrangementSng(SongArrangement.ArrangementAttributes arrangement)
+        /// <summary>
+        /// Gets the path of the chart referenced by the arrangement
+        /// </summary>
+        /// <param name="attr"></param>
+        /// <returns></returns>
+        public static string? GetArrangementSngPath(SongArrangement.ArrangementAttributes attr)
         {
-            var path = arrangement.ChartPath ?? throw new InvalidDataException("Missing chart reference.");
-            var entry = TOC.Entries.FirstOrDefault(asset => string.Equals(asset.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (entry == null)
-                throw new InvalidDataException($"Arrangement is missing its chart asset: {path}.");
+            const string terrain = "urn:application:physx-terrain:";
+            const string xml = "urn:application:xml:";
 
-            var marker = arrangement.ExtendedRange;
-            if (marker is { Version: not 1 } || (marker == null && path.EndsWith(".tpx", StringComparison.Ordinal)))
-                throw new InvalidDataException("Invalid or missing RSXR manifest marker.");
+            // In shared packages SongXml points to the showlights
+            if (attr.SongAsset?.StartsWith(terrain, StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var name = attr.SongAsset.Substring(terrain.Length);
+                return name.Length > 0 ? $"songs/bin/generic/{name}.tpx" : null;
+            }
 
-            var tuning = arrangement.Tuning;
-            var requiresHeader = marker != null ||
-                (Header.Identifier == "PSXR" && (tuning?.String6 != null || tuning?.String7 != null));
-            var chart = ReadAsset(entry, new SngAsset { RequireExtendedRangeHeader = requiresHeader });
-            if (chart.ExtendedRange.IsPresent &&
-                (chart.ExtendedRange.IsBass != (arrangement.ArrangementName == "Bass") ||
-                 tuning == null || !tuning.Matches(chart.Metadata.Tuning)))
-                throw new InvalidDataException("RSXR chart does not match the manifest instrument or tuning.");
+            if (attr.SongXml?.StartsWith(xml, StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var name = attr.SongXml.Substring(xml.Length);
+                return name.Length > 0 ? $"songs/bin/generic/{name}.sng" : null;
+            }
 
-            return chart;
+            return null;
+        }
+
+        /// <summary>
+        /// Extracts the sng for an arrangement
+        /// </summary>
+        /// <param name="attr"></param>
+        /// <returns></returns>
+        public SngAsset ExtractArrangementSng(SongArrangement.ArrangementAttributes attr)
+        {
+            var path = GetArrangementSngPath(attr);
+            if (path == null) throw new InvalidDataException("Missing chart reference.");
+
+            var entry = TOC.Entries.FirstOrDefault(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (entry == null) throw new InvalidDataException($"Missing chart asset {path}.");
+
+            var sng = InflateEntry<SngAsset>(entry);
+            ValidateArrangementSng(attr, sng, path);
+
+            return sng;
+        }
+
+        private static void ValidateArrangementSng(SongArrangement.ArrangementAttributes attr, SngAsset sng, string path)
+        {
+            if (attr.ExtendedRange == null)
+            {
+                if (path.EndsWith(".tpx") || sng.ExtendedRange.IsPresent)
+                    throw new InvalidDataException("Missing ExtendedRange marker.");
+
+                return;
+            }
+
+            if (attr.ExtendedRange.Version != 1)
+                throw new InvalidDataException("Unsupported ExtendedRange version.");
+
+            if (!sng.ExtendedRange.IsPresent)
+                throw new InvalidDataException("Missing SNXR header.");
+
+            if (sng.ExtendedRange.IsBass != (attr.ArrangementName == "Bass"))
+                throw new InvalidDataException("Chart instrument does not match the manifest.");
+
+            if (attr.Tuning == null)
+                throw new InvalidDataException("Missing arrangement tuning.");
+
+            var offsets = attr.Tuning.Offsets;
+            if (offsets.Any(offset => offset < -24 || offset > 24))
+                throw new InvalidDataException("Invalid tuning offset.");
+
+            if (!offsets.SequenceEqual(sng.Metadata.Tuning.Select(offset => (int)offset)))
+                throw new InvalidDataException("Chart tuning does not match the manifest.");
         }
 
         public DdsAsset ExtractAlbumArt(SongArrangement.ArrangementAttributes attr)

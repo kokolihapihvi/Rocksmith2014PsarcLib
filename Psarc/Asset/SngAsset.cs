@@ -17,8 +17,6 @@ namespace Rocksmith2014PsarcLib.Psarc.Asset
             Encrypted = 2
         }
 
-        internal bool RequireExtendedRangeHeader { get; init; }
-
         public ExtendedRangeHeader ExtendedRange { get; private set; }
 
         public Bpm[] BPMs;
@@ -49,12 +47,7 @@ namespace Rocksmith2014PsarcLib.Psarc.Asset
             {
                 var reader = dcStream.Reader;
                 ExtendedRange = reader.ReadStruct<ExtendedRangeHeader>();
-                if (RequireExtendedRangeHeader && !ExtendedRange.IsPresent)
-                    throw new InvalidDataException("Extended-range arrangement is missing its RSXR (SNXR) chart header.");
-
-                var context = ExtendedRange.IsPresent
-                    ? new SngReaderContext(ExtendedRange)
-                    : SngReaderContext.Stock;
+                var context = new SngReaderContext(ExtendedRange);
 
                 //Read beats
                 BPMs = reader.ReadStructArray<Bpm>(context);
@@ -62,9 +55,11 @@ namespace Rocksmith2014PsarcLib.Psarc.Asset
                 //Read phrases
                 Phrases = reader.ReadStructArray<Phrase>(context);
 
-                // Check both record counts against the remaining payload before allocating.
-                Chords = reader.ReadStructArray<Chord>(context, Chord.RecordSize(context));
-                ChordNotes = reader.ReadStructArray<ChordNotes>(context, Models.Sng.ChordNotes.RecordSize(context));
+                //Read chords
+                Chords = reader.ReadStructArray<Chord>(context);
+
+                //Read chord notes
+                ChordNotes = reader.ReadStructArray<ChordNotes>(context);
 
                 //Read vocals
                 Vocals = reader.ReadStructArray<Vocal>(context);
