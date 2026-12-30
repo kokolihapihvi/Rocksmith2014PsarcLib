@@ -1,4 +1,7 @@
-﻿using Org.BouncyCastle.Utilities.Zlib;
+﻿using Org.BouncyCastle.Crypto.Engines;
+using Org.BouncyCastle.Crypto.Modes;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Utilities.Zlib;
 using Rocksmith2014PsarcLib.Psarc.Asset;
 using System;
 using System.Buffers;
@@ -80,10 +83,8 @@ namespace Rocksmith2014PsarcLib.Crypto
             _decryptedStream = new MemoryStream(remaining);
 
             // PSARC uses AES-CFB128; Wine's BCrypt does not support this feedback size.
-            var decryptor = new Org.BouncyCastle.Crypto.Modes.CfbBlockCipher(
-                new Org.BouncyCastle.Crypto.Engines.AesEngine(), 128);
-            decryptor.Init(false, new Org.BouncyCastle.Crypto.Parameters.ParametersWithIV(
-                new Org.BouncyCastle.Crypto.Parameters.KeyParameter(PsarcKey), new byte[16]));
+            var decryptor = new CfbBlockCipher(new AesEngine(), 128);
+            decryptor.Init(false, new ParametersWithIV(new KeyParameter(PsarcKey), new byte[16]));
 
             var buffer = new byte[decryptor.GetBlockSize()];
             var plaintext = new byte[buffer.Length];
