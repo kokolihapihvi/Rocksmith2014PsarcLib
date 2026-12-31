@@ -23,6 +23,11 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
 
         public IBinarySerializable Read(BinaryReader reader)
         {
+            return Read(reader, SngReaderContext.Stock);
+        }
+
+        public IBinarySerializable Read(BinaryReader reader, SngReaderContext context)
+        {
             MaxScore = reader.ReadDouble();
             MaxNotesAndChords = reader.ReadDouble();
             MaxNotesAndChords_Real = reader.ReadDouble();
@@ -35,6 +40,9 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Sng
             SongLength = reader.ReadSingle();
 
             StringCount = reader.ReadInt32();
+            if (context.Header.IsPresent && StringCount != context.Header.StringCount)
+                throw new InvalidDataException("RSXR tuning does not match the chart's string count.");
+
             Tuning = reader.ReadShortArray(StringCount);
 
             Unk11_FirstNoteTime = reader.ReadSingle();

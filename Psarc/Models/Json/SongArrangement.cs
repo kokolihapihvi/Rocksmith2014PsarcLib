@@ -144,21 +144,18 @@ namespace Rocksmith2014PsarcLib.Psarc.Models.Json
                 public float SortOrder { get; set; }
             }
 
+            [JsonConverter(typeof(ArrangementTuningConverter))]
             public class ArrangementTuning
             {
-                [JsonProperty("string0")]
-                public int String0 { get; set; }
-                [JsonProperty("string1")]
-                public int String1 { get; set; }
-                [JsonProperty("string2")]
-                public int String2 { get; set; }
-                [JsonProperty("string3")]
-                public int String3 { get; set; }
-                [JsonProperty("string4")]
-                public int String4 { get; set; }
-                [JsonProperty("string5")]
-                public int String5 { get; set; }
+                public int[] Offsets { get; set; } = Array.Empty<int>();
             }
+
+            public class ExtendedRangeMarker
+            {
+                public int Version { get; set; }
+            }
+
+            public ExtendedRangeMarker? ExtendedRange { get; set; }
 
             public string AlbumArt { get; set; }
             public string AlbumName { get; set; }

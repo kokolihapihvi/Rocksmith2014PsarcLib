@@ -215,6 +215,81 @@ namespace Rocksmith2014PsarcLib.Psarc
 
         #region Convenience Zone
 
+        /// <summary>
+        /// Gets the path of the chart referenced by the arrangement
+        /// </summary>
+        /// <param name="attr"></param>
+        /// <returns></returns>
+        public static string? GetArrangementSngPath(SongArrangement.ArrangementAttributes attr)
+        {
+            const string terrain = "urn:application:physx-terrain:";
+            const string xml = "urn:application:xml:";
+
+            // In shared packages SongXml points to the showlights
+            if (attr.SongAsset?.StartsWith(terrain, StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var name = attr.SongAsset.Substring(terrain.Length);
+                return name.Length > 0 ? $"songs/bin/generic/{name}.tpx" : null;
+            }
+
+            if (attr.SongXml?.StartsWith(xml, StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var name = attr.SongXml.Substring(xml.Length);
+                return name.Length > 0 ? $"songs/bin/generic/{name}.sng" : null;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Extracts the sng for an arrangement
+        /// </summary>
+        /// <param name="attr"></param>
+        /// <returns></returns>
+        public SngAsset ExtractArrangementSng(SongArrangement.ArrangementAttributes attr)
+        {
+            var path = GetArrangementSngPath(attr);
+            if (path == null) throw new InvalidDataException("Missing chart reference.");
+
+            var entry = TOC.Entries.FirstOrDefault(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (entry == null) throw new InvalidDataException($"Missing chart asset {path}.");
+
+            var sng = InflateEntry<SngAsset>(entry);
+            ValidateArrangementSng(attr, sng);
+
+            return sng;
+        }
+
+        private static void ValidateArrangementSng(SongArrangement.ArrangementAttributes attr, SngAsset sng)
+        {
+            if (attr.ExtendedRange == null)
+            {
+                if (sng.ExtendedRange.IsPresent)
+                    throw new InvalidDataException("Missing ExtendedRange marker.");
+
+                return;
+            }
+
+            if (attr.ExtendedRange.Version != 1)
+                throw new InvalidDataException("Unsupported ExtendedRange version.");
+
+            if (!sng.ExtendedRange.IsPresent)
+                throw new InvalidDataException("Missing SNXR header.");
+
+            if (sng.ExtendedRange.IsBass != (attr.ArrangementName == "Bass"))
+                throw new InvalidDataException("Chart instrument does not match the manifest.");
+
+            if (attr.Tuning == null)
+                throw new InvalidDataException("Missing arrangement tuning.");
+
+            var offsets = attr.Tuning.Offsets;
+            if (offsets.Any(offset => offset < -24 || offset > 24))
+                throw new InvalidDataException("Invalid tuning offset.");
+
+            if (!offsets.SequenceEqual(sng.Metadata.Tuning.Select(offset => (int)offset)))
+                throw new InvalidDataException("Chart tuning does not match the manifest.");
+        }
+
         public DdsAsset ExtractAlbumArt(SongArrangement.ArrangementAttributes attr)
         {
             string artPath = $"gfxassets/album_art/{attr.AlbumArt.Substring(14)}_256.dds";

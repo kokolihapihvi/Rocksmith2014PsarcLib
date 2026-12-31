@@ -17,6 +17,8 @@ namespace Rocksmith2014PsarcLib.Psarc.Asset
             Encrypted = 2
         }
 
+        public ExtendedRangeHeader ExtendedRange { get; private set; }
+
         public Bpm[] BPMs;
         public Phrase[] Phrases;
         public Chord[] Chords;
@@ -43,63 +45,67 @@ namespace Rocksmith2014PsarcLib.Psarc.Asset
             //Decrypt/uncompress
             using (var dcStream = new DecryptStream(stream, DecryptStream.DecryptMode.SNG, stream.Length))
             {
+                var reader = dcStream.Reader;
+                ExtendedRange = reader.ReadStruct<ExtendedRangeHeader>();
+                var context = new SngReaderContext(ExtendedRange);
+
                 //Read beats
-                BPMs = dcStream.Reader.ReadStructArray<Bpm>();
+                BPMs = reader.ReadStructArray<Bpm>(context);
 
                 //Read phrases
-                Phrases = dcStream.Reader.ReadStructArray<Phrase>();
+                Phrases = reader.ReadStructArray<Phrase>(context);
 
                 //Read chords
-                Chords = dcStream.Reader.ReadStructArray<Chord>();
+                Chords = reader.ReadStructArray<Chord>(context);
 
                 //Read chord notes
-                ChordNotes = dcStream.Reader.ReadStructArray<ChordNotes>();
+                ChordNotes = reader.ReadStructArray<ChordNotes>(context);
 
                 //Read vocals
-                Vocals = dcStream.Reader.ReadStructArray<Vocal>();
+                Vocals = reader.ReadStructArray<Vocal>(context);
 
                 //Read symbols if there were vocals
                 if (Vocals.Length > 0)
                 {
                     //Read symbols header
-                    SymbolHeaders = dcStream.Reader.ReadStructArray<SymbolsHeader>();
+                    SymbolHeaders = reader.ReadStructArray<SymbolsHeader>(context);
 
                     //Read symbols texture
-                    SymbolTextures = dcStream.Reader.ReadStructArray<SymbolsTexture>();
+                    SymbolTextures = reader.ReadStructArray<SymbolsTexture>(context);
 
                     //Read symbols definition
-                    SymbolDefinitions = dcStream.Reader.ReadStructArray<SymbolDefinition>();
+                    SymbolDefinitions = reader.ReadStructArray<SymbolDefinition>(context);
                 }
 
                 //Read phrase iterations
-                PhraseIterations = dcStream.Reader.ReadStructArray<PhraseIteration>();
+                PhraseIterations = reader.ReadStructArray<PhraseIteration>(context);
 
                 //Read phrase extra info
-                PhraseExtraInfo = dcStream.Reader.ReadStructArray<PhraseExtraInfoByLevel>();
+                PhraseExtraInfo = reader.ReadStructArray<PhraseExtraInfoByLevel>(context);
 
                 //Read linked difficulties
-                NLD = dcStream.Reader.ReadStructArray<NLinkedDifficulty>();
+                NLD = reader.ReadStructArray<NLinkedDifficulty>(context);
 
                 //Read actions
-                Actions = dcStream.Reader.ReadStructArray<Action>();
+                Actions = reader.ReadStructArray<Action>(context);
 
                 //Read events
-                Events = dcStream.Reader.ReadStructArray<Event>();
+                Events = reader.ReadStructArray<Event>(context);
 
                 //Read tones switch events
-                Tones = dcStream.Reader.ReadStructArray<Tone>();
+                Tones = reader.ReadStructArray<Tone>(context);
 
                 //Read DNAs
-                DNAs = dcStream.Reader.ReadStructArray<Dna>();
+                DNAs = reader.ReadStructArray<Dna>(context);
 
                 //Read sections
-                Sections = dcStream.Reader.ReadStructArray<Section>();
+                Sections = reader.ReadStructArray<Section>(context);
 
                 //Read arrangements
-                Arrangements = dcStream.Reader.ReadStructArray<Arrangement>();
+                Arrangements = reader.ReadStructArray<Arrangement>(context);
 
                 //Read metadata
-                Metadata = dcStream.Reader.ReadStruct<Metadata>();
+                Metadata = reader.ReadStruct<Metadata>(context);
             }
         }
     }
