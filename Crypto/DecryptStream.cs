@@ -1,4 +1,7 @@
-﻿using Org.BouncyCastle.Utilities.Zlib;
+﻿using Org.BouncyCastle.Crypto.Engines;
+using Org.BouncyCastle.Crypto.Modes;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Utilities.Zlib;
 using Rocksmith2014PsarcLib.Psarc.Asset;
 using System;
 using System.Buffers;
@@ -73,37 +76,28 @@ namespace Rocksmith2014PsarcLib.Crypto
 
         private void InitializePsarcDecryptor(Stream input, long length)
         {
-            _decryptedStream = new MemoryStream((int)length);
+            int remaining = checked((int)(length - input.Position));
+            if (remaining < 0)
+                throw new InvalidDataException("Invalid PSARC TOC length");
 
-            //Setup decrypting stream
-            using (var decryptor = new RijndaelManaged())
+            _decryptedStream = new MemoryStream(remaining);
+
+            // PSARC uses AES-CFB128; Wine's BCrypt does not support this feedback size.
+            var decryptor = new CfbBlockCipher(new AesEngine(), 128);
+            decryptor.Init(false, new ParametersWithIV(new KeyParameter(PsarcKey), new byte[16]));
+
+            var buffer = new byte[decryptor.GetBlockSize()];
+            var plaintext = new byte[buffer.Length];
+            while (remaining > 0)
             {
-                decryptor.Mode = CipherMode.CFB;
-                decryptor.Padding = PaddingMode.None;
-                decryptor.BlockSize = 128;
-                decryptor.IV = new byte[16];
-                decryptor.Key = PsarcKey;
-
-                using (var decryptStream = new CryptoStream(_decryptedStream, decryptor.CreateDecryptor(), CryptoStreamMode.Write))
-                {
-                    var buffer = new byte[512];
-                    var pad = buffer.Length - (int)(length % buffer.Length);
-
-                    while (input.Position < length)
-                    {
-                        var size = (int)Math.Min(length - input.Position, buffer.Length);
-                        input.Read(buffer, 0, size);
-                        decryptStream.Write(buffer, 0, size);
-                    }
-
-                    if (pad > 0)
-                        decryptStream.Write(new byte[pad], 0, pad);
-
-                    decryptStream.Flush();
-                    _decryptedStream = new MemoryStream(_decryptedStream.ToArray());
-                }
+                int count = Math.Min(remaining, buffer.Length);
+                input.ReadExactly(buffer, 0, count);
+                decryptor.ProcessBlock(buffer, 0, plaintext, 0);
+                _decryptedStream.Write(plaintext, 0, count);
+                remaining -= count;
             }
 
+            _decryptedStream.Position = 0;
             Reader = new BinaryReader(_decryptedStream);
         }
 
