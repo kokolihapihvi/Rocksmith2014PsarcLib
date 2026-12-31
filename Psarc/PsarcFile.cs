@@ -255,16 +255,16 @@ namespace Rocksmith2014PsarcLib.Psarc
             if (entry == null) throw new InvalidDataException($"Missing chart asset {path}.");
 
             var sng = InflateEntry<SngAsset>(entry);
-            ValidateArrangementSng(attr, sng, path);
+            ValidateArrangementSng(attr, sng);
 
             return sng;
         }
 
-        private static void ValidateArrangementSng(SongArrangement.ArrangementAttributes attr, SngAsset sng, string path)
+        private static void ValidateArrangementSng(SongArrangement.ArrangementAttributes attr, SngAsset sng)
         {
             if (attr.ExtendedRange == null)
             {
-                if (path.EndsWith(".tpx") || sng.ExtendedRange.IsPresent)
+                if (sng.ExtendedRange.IsPresent)
                     throw new InvalidDataException("Missing ExtendedRange marker.");
 
                 return;
